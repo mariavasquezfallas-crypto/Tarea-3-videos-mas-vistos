@@ -1,0 +1,181 @@
+---
+title: "1000 videos más vistos de youtube"
+author: "María Vásquez"
+date: today
+format: html
+lang: es
+toc: true
+theme: cerulean
+---
+
+Información del conjunto de datos
+---
+Nombre del conjunto de datos:Most Viewed YouTube Videos (Top 1000)
+
+Fuente:https://www.kaggle.com/datasets/mubashirsidiki/most-watched-yt-videos-rankings-2026 (Top 1000)
+
+Descripción: Este conjunto de datos contiene información sobre los 1000 videos más vistos de Youtube, incluyendo variables como título, idioma detectado, tipo de contenido, vistas, likes y uso de hashtags. 
+
+```{r}
+#| label: cargar-paquetes
+#| echo: false
+#| warning: false
+#| message: false
+
+library(tidyverse)
+library(plotly)
+library(DT)
+library(scales)
+library(ggthemes)
+library(readr)
+```
+
+```{r}
+#| label: cargar-datos
+#| echo: false
+#| warning: false
+#| message: false
+
+most_viewed_videos_1000 <- read_csv("most_viewed_videos_1000.csv")
+```
+
+# Tabla de datos
+
+```{r}
+#| label: mostar-tabla-dt
+#| warning: false
+#| message: false
+#| code-fold: true
+
+most_viewed_videos_1000 |> 
+  select(title, title_length, detected_language, content_type, views, likes) |>
+  datatable(
+    colnames = c("Titulo", "Longitud del titulo", "Idioma detectado", "Tipo de contenido", "Vistas", "Likes"),
+    options =list(
+      pageLenght = 15
+  )
+)
+```
+
+
+# Gráficos estadisticos
+
+# Histograma: Distribución de vistas de los videos
+
+```{r}
+#| label: Distribución-de-vistas-de-los-videos
+#| warning: false
+#| message: false
+#| code-fold: true 
+
+# Función para convertir "16.5B", "450M", "3.2K" a número
+convertir_vistas <- function(x) {
+  x <- trimws(x)
+  mult <- ifelse(grepl("B", x), 1e9,
+          ifelse(grepl("M", x), 1e6,
+          ifelse(grepl("K", x), 1e3, 1)))
+  as.numeric(gsub("[BMK]", "", x)) * mult
+}
+
+most_viewed_videos_1000 <- most_viewed_videos_1000 |>
+  mutate(views_num = convertir_vistas(views))
+
+
+gghisto <- most_viewed_videos_1000 |>
+  ggplot(aes(x = views_num)) +
+  geom_histogram(bins = 100, fill = "red", color = "blue") +
+  scale_x_continuous(labels = label_comma(), limits = c(0, NA)) +
+  scale_y_continuous(limits = c(0, 50)) +
+  xlab("Cantidad de vistas") +
+  ylab("Frecuencia") + theme_minimal() +
+  ggtitle("Distribucion de vistas de los videos")
+
+ggplotly(gghisto)
+```
+
+# Grafico de Barras: Top10 videos con más likes
+
+```{r}
+#| label: Top10-videos-con-mas-likes
+#| warning: false
+#| message: false
+#| code-fold: true 
+
+# Función para convertir "16.5B", "450M", "3.2K" a número
+convertir_likes <- function(x) {
+  x <- trimws(x)
+  
+  mult <- ifelse(grepl("B", x), 1e9,
+          ifelse(grepl("M", x), 1e6,
+          ifelse(grepl("K", x), 1e3, 1)))
+  
+  as.numeric(gsub("[BMK]", "", x)) * mult
+}
+
+# Convertir likes a número
+most_viewed_videos_1000 <- most_viewed_videos_1000 |>
+  mutate(likes_num = convertir_likes(likes))
+
+# Seleccionar top 10 videos con más likes
+top10 <- most_viewed_videos_1000 |>
+  arrange(desc(likes_num)) |>
+  slice_head(n = 10)
+
+# Crear gráfico de barras
+grafico_barras <-
+  ggplot(top10,
+         aes(x = reorder(title, likes_num),
+             y = likes_num)) +
+  geom_col(fill = "red") +
+  scale_y_continuous(labels = scales::comma) +
+  coord_flip() +
+  ggtitle("Top 10 videos con más likes") +
+  xlab("Título del video") +
+  ylab("Cantidad de likes") +
+  theme_minimal() +
+  theme(
+    axis.text.y = element_text(size = 6)
+  )
+
+# Mostrar gráfico interactivo
+ggplotly(grafico_barras)
+```
+
+
+# Grafico de pastel: Proporción de videos por idioma
+
+```{r}
+#| label: Proporcion-de-videos-por-idioma
+#| warning: false
+#| message: false
+#| code-fold: true 
+
+# Agrupar y resumir cantidad de videos por idioma
+idiomas <- most_viewed_videos_1000 |>
+  group_by(detected_language) |>
+  summarize(
+    cantidad_videos = n()
+  )
+
+# Crear gráfico de pastel
+grafico_pastel_idioma <-
+  ggplot(idiomas,
+         aes(x = "",
+             y = cantidad_videos,
+             fill = detected_language)) +
+  geom_col() +
+  coord_polar(theta = "y") +
+  ggtitle("Proporción de videos por idioma") +
+  labs(
+    fill = "Idioma",
+    caption = "Fuente: Kaggle"
+  ) +
+  theme_void()
+
+# Mostrar gráfico
+grafico_pastel_idioma
+```
+
+
+
+
